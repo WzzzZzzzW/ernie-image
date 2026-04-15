@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>文心文生图 · ERNIE-Image</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #080810;
+      --surface: #10101c;
+      --card: #14141f;
+      --border: #22223a;
+      --border-hover: #3a3a5c;
+      --accent: #6366f1;
+      --accent2: #a855f7;
+      --accent3: #06b6d4;
+      --text: #e2e2f0;
+      --text-dim: #9090b0;
+      --success: #34d399;
+      --error: #f87171;
+      --warn: #fbbf24;
+      --r: 12px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(99,102,241,.18), transparent),
+        radial-gradient(ellipse 60% 40% at 80% 80%, rgba(168,85,247,.10), transparent);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 16px 80px;
+    }
+
+    /* ──────── Header ──────── */
+    header { text-align: center; margin-bottom: 44px; }
+
+    .logo-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .logo-icon {
+      width: 48px; height: 48px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px;
+      box-shadow: 0 0 32px rgba(99,102,241,.4);
+    }
+    .logo-text { font-size: 28px; font-weight: 800; letter-spacing: -.5px; }
+
+    h1 {
+      font-size: clamp(32px, 6vw, 56px);
+      font-weight: 900;
+      background: linear-gradient(135deg, #fff 20%, var(--accent2) 60%, var(--accent3));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.1;
+      margin-bottom: 12px;
+      letter-spacing: -1px;
+    }
+    .subtitle {
+      color: var(--text-dim);
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(99,102,241,.12);
+      border: 1px solid rgba(99,102,241,.25);
+      color: #a5b4fc;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+    .pill.green {
+      background: rgba(52,211,153,.1);
+      border-color: rgba(52,211,153,.25);
+      color: #6ee7b7;
+    }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .dot.pulse { animation: pulse 1.8s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    /* ──────── Main layout ──────── */
+    .main {
+      width: 100%;
+      max-width: 900px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 700px) {
+      .main { grid-template-columns: 1fr; }
+    }
+
+    /* ──────── Panel ──────── */
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 24px;
+    }
+    .panel-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--text-dim);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* ──────── Prompt ──────── */
+    .prompt-panel { grid-column: 1 / -1; }
+
+    textarea {
+      width: 100%;
+      min-height: 96px;
+      resize: vertical;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.65;
+      padding: 14px 16px;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+      font-family: inherit;
+    }
+    textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(99,102,241,.15);
+    }
+    textarea::placeholder { color: var(--text-dim); }
+
+    /* ──────── Examples ──────── */
+    .examples { margin-top: 14px; }
+    .examples-label {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+      font-weight: 500;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 12px;
+      font-size: 12px;
+      color: var(--text-dim);
+      cursor: pointer;
+      transition: all .18s;
+      user-select: none;
+    }
+    .chip:hover {
+      border-color: var(--accent);
+      color: var(--text);
+      background: rgba(99,102,241,.08);
+    }
+
+    /* ──────── Settings ──────── */
+    .settings-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-dim);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    select, input[type="number"] {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 14px;
+      padding: 9px 12px;
+      outline: none;
+      transition: border-color .2s;
+      font-family: inherit;
+      appearance: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+    }
+    select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b6b8a' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 32px;
+    }
+    select:focus, input[type="number"]:focus {
+      border-color: var(--accent);
+    }
+
+    /* Toggle */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .toggle-info { flex: 1; }
+    .toggle-info strong { font-size: 13px; font-weight: 600; display: block; margin-bottom: 2px; }
+    .toggle-info span { font-size: 11px; color: var(--text-dim); line-height: 1.4; }
+    .switch {
+      position: relative;
+      width: 36px; height: 20px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .track {
+      position: absolute; inset: 0;
+      background: var(--border);
+      border-radius: 20px;
+      cursor: pointer;
+      transition: background .2s;
+    }
+    .track::before {
+      content: "";
+      position: absolute;
+      width: 14px; height: 14px;
+      left: 3px; top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform .2s;
+    }
+    .switch input:checked + .track { background: var(--accent); }
+    .switch input:checked + .track::before { transform: translateX(16px); }
+
+    /* ──────── Generate button ──────── */
+    .gen-panel { grid-column: 1 / -1; }
+
+    #genBtn {
+      width: 100%;
+      padding: 15px;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: .3px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      color: #fff;
+      cursor: pointer;
+      transition: opacity .2s, transform .1s, box-shadow .2s;
+      font-family: inherit;
+      box-shadow: 0 4px 24px rgba(99,102,241,.35);
+    }
+    #genBtn:hover { opacity: .9; box-shadow: 0 6px 32px rgba(99,102,241,.5); }
+    #genBtn:active { transform: scale(.985); }
+    #genBtn:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+
+    /* ──────── Status ──────── */
+    #statusBar {
+      grid-column: 1 / -1;
+      min-height: 22px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      display: none;
+    }
+    #statusBar.show { display: flex; }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .s-error { color: var(--error); }
+    .s-ok { color: var(--success); }
+    .s-info { color: var(--text-dim); }
+
+    /* Progress */
+    #progressTrack {
+      grid-column: 1 / -1;
+      height: 3px;
+      background: var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+      display: none;
+    }
+    #progressTrack.show { display: block; }
+    #progressFill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3));
+      border-radius: 3px;
+      transition: width .5s ease;
+    }
+
+    /* ──────── Output ──────── */
+    #outputPanel {
+      grid-column: 1 / -1;
+      display: none;
+    }
+    #outputPanel.show { display: block; }
+
+    .output-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .output-meta {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+    .action-row {
+      display: flex;
+      gap: 8px;
+    }
+    .action-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-dim);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 14px;
+      cursor: pointer;
+      transition: all .18s;
+      font-family: inherit;
+    }
+    .action-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .img-wrap {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    #outImg {
+      width: 100%;
+      display: block;
+      border-radius: 10px;
+    }
+
+    /* revised prompt */
+    .revised-box {
+      margin-top: 12px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.6;
+    }
+    .revised-box strong { color: var(--text); display: block; margin-bottom: 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .8px; }
+
+    /* ──────── Footer ──────── */
+    footer {
+      margin-top: 52px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.8;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    /* ──────── Responsive ──────── */
+    @media (max-width: 480px) {
+      body { padding: 28px 12px 60px; }
+      .panel { padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo-row">
+      <div class="logo-icon">✦</div>
+      <span class="logo-text">文心文生图</span>
+    </div>
+    <h1>输入文字，生成图片</h1>
+    <div class="subtitle">
+      <span>基于 Baidu ERNIE-Image-Turbo 8B</span>
+      <span class="pill green"><span class="dot pulse"></span> 免费 · 无需登录</span>
+      <span class="pill">直连 HuggingFace Space</span>
+    </div>
+  </header>
+
+  <div class="main">
+
+    <!-- Prompt -->
+    <div class="panel prompt-panel">
+      <div class="panel-title">✦ 描述词 Prompt</div>
+      <textarea id="prompt"
+        placeholder="用中文或英文描述你想要的画面，例如：
+
+一只橙色的猫坐在樱花树下，水彩风格，柔和的光线，8K超清
+
+A futuristic city at night with neon lights reflecting on wet streets, cinematic"></textarea>
+
+      <div class="examples">
+        <div class="examples-label">快速示例（点击填入）</div>
+        <div class="chips">
+          <span class="chip" onclick="fill(this)">一只橙色的猫坐在樱花树下，水彩风格，柔和光线</span>
+          <span class="chip" onclick="fill(this)">赛博朋克未来城市夜景，霓虹灯，雨后积水，超写实</span>
+          <span class="chip" onclick="fill(this)">古风仙境，云雾缭绕山峰，飞流瀑布，写实油画</span>
+          <span class="chip" onclick="fill(this)">宏观摄影，一朵蓝色玫瑰上的晶莹水珠，4K高清</span>
+          <span class="chip" onclick="fill(this)">极简风格的北欧客厅，白色家具，木质地板，自然采光</span>
+          <span class="chip" onclick="fill(this)">A red sports car on a mountain road at golden hour, cinematic shot</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="panel">
+      <div class="panel-title">⚙ 参数设置</div>
+      <div class="settings-grid">
+
+        <div class="field">
+          <label>图片尺寸</label>
+          <select id="size">
+            <option value="1024x1024">1024 × 1024（方形）</option>
+            <option value="848x1264">848 × 1264（竖版 3:4）</option>
+            <option value="1264x848">1264 × 848（横版 4:3）</option>
+            <option value="768x1376">768 × 1376（手机竖屏）</option>
+            <option value="1376x768">1376 × 768（宽屏 16:9）</option>
+            <option value="896x1200">896 × 1200</option>
+            <option value="1200x896">1200 × 896</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>随机种子（-1 = 每次随机）</label>
+          <input type="number" id="seed" value="-1" min="-1" max="2147483647" />
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Options -->
+    <div class="panel">
+      <div class="panel-title">✦ 增强选项</div>
+      <div class="settings-grid">
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <strong>Prompt Enhancer</strong>
+            <span>自动优化描述词，提升图像质量和细节</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="usePE" checked />
+            <span class="track"></span>
+          </label>
+        </div>
+
+        <div style="height:1px;background:var(--border)"></div>
+
+        <div style="font-size:12px;color:var(--text-dim);line-height:1.6;padding:4px 0;">
+          <strong style="color:var(--text);display:block;margin-bottom:4px;">关于本工具</strong>
+          使用官方 HuggingFace Space API（<code style="font-size:11px;background:var(--surface);padding:1px 5px;border-radius:4px;">baidu/ERNIE-Image-Turbo</code>），完全免费，无需注册，直接在浏览器中调用。
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Generate -->
+    <div class="gen-panel">
+      <button id="genBtn" onclick="generate()">✦ 立即生成图片</button>
+      <div style="text-align:center;margin-top:10px;font-size:12px;color:var(--text-dim)">
+        按 <kbd style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:1px 6px;font-size:11px;">Ctrl</kbd> +
+        <kbd style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:1px 6px;font-size:11px;">Enter</kbd> 快速生成
+      </div>
+    </div>
+
+    <!-- Status -->
+    <div id="statusBar">
+      <div class="spinner" id="statusSpinner" style="display:none"></div>
+      <span id="statusText"></span>
+    </div>
+
+    <!-- Progress -->
+    <div id="progressTrack"><div id="progressFill"></div></div>
+
+    <!-- Output -->
+    <div id="outputPanel" class="panel">
+      <div class="output-header">
+        <div>
+          <div class="panel-title" style="margin-bottom:4px">✦ 生成结果</div>
+          <div class="output-meta" id="outMeta"></div>
+        </div>
+        <div class="action-row">
+          <button class="action-btn" onclick="regenerate()">↺ 换一张</button>
+          <button class="action-btn" onclick="download()">⬇ 下载</button>
+        </div>
+      </div>
+      <div class="img-wrap">
+        <img id="outImg" src="" alt="生成的图片" />
+      </div>
+      <div class="revised-box" id="revisedBox" style="display:none">
+        <strong>优化后的描述词</strong>
+        <span id="revisedText"></span>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>
+    模型：<a href="https://huggingface.co/baidu/ERNIE-Image" target="_blank">baidu/ERNIE-Image-Turbo</a>
+    &nbsp;·&nbsp;
+    Space：<a href="https://huggingface.co/spaces/baidu/ERNIE-Image-Turbo" target="_blank">baidu/ERNIE-Image-Turbo</a>
+    &nbsp;·&nbsp;
+    仅供学习体验使用
+  </footer>
+
+  <!-- Gradio Client from CDN -->
+  <script type="module">
+    import { Client } from "https://esm.sh/@gradio/client@1.15.2";
+
+    let client = null;
+    let busy = false;
+    let progressTimer = null;
+    let lastPrompt = "";
+
+    // Expose helpers to global scope
+    window.fill = (el) => {
+      document.getElementById("prompt").value = el.textContent.trim();
+      document.getElementById("prompt").focus();
+    };
+    window.generate = generate;
+    window.regenerate = regenerate;
+    window.download = downloadImg;
+
+    // Ctrl/Cmd+Enter
+    document.getElementById("prompt").addEventListener("keydown", e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") generate();
+    });
+
+    async function getClient() {
+      if (client) return client;
+      setStatus("正在连接 HuggingFace Space…", "info", true);
+      client = await Client.connect("baidu/ERNIE-Image-Turbo");
+      return client;
+    }
+
+    function setStatus(msg, type = "info", spinner = false) {
+      const bar = document.getElementById("statusBar");
+      const sp  = document.getElementById("statusSpinner");
+      const tx  = document.getElementById("statusText");
+      if (!msg) { bar.classList.remove("show"); return; }
+      bar.classList.add("show");
+      sp.style.display = spinner ? "block" : "none";
+      tx.className = type === "error" ? "s-error" : type === "ok" ? "s-ok" : "s-info";
+      tx.textContent = msg;
+    }
+
+    function startProgress(ms) {
+      const fill = document.getElementById("progressFill");
+      const track = document.getElementById("progressTrack");
+      track.classList.add("show");
+      fill.style.width = "0%";
+      let pct = 0;
+      const step = (300 / ms) * 88;
+      progressTimer = setInterval(() => {
+        pct = Math.min(pct + step, 88);
+        fill.style.width = pct + "%";
+      }, 300);
+    }
+
+    function endProgress() {
+      clearInterval(progressTimer);
+      const fill = document.getElementById("progressFill");
+      const track = document.getElementById("progressTrack");
+      fill.style.width = "100%";
+      fill.style.transition = "width .3s ease";
+      setTimeout(() => {
+        track.classList.remove("show");
+        fill.style.width = "0%";
+        fill.style.transition = "width .5s ease";
+      }, 500);
+    }
+
+    async function generate() {
+      if (busy) return;
+      const prompt = document.getElementById("prompt").value.trim();
+      if (!prompt) { setStatus("请先输入描述词 ✏️", "error"); return; }
+
+      lastPrompt = prompt;
+      const size   = document.getElementById("size").value;
+      const seed   = parseInt(document.getElementById("seed").value) || -1;
+      const use_pe = document.getElementById("usePE").checked;
+
+      busy = true;
+      document.getElementById("genBtn").disabled = true;
+      document.getElementById("genBtn").textContent = "生成中…";
+      document.getElementById("outputPanel").classList.remove("show");
+
+      try {
+        const c = await getClient();
+        setStatus("模型推理中，Turbo 模式约需 15–30 秒…", "info", true);
+        startProgress(25000);
+
+        const result = await c.predict("/generate_image", {
+          prompt,
+          size,
+          seed,
+          use_pe,
+        });
+
+        endProgress();
+
+        const data = result.data;
+        // data[0] = image object  { url, path, ... }
+        // data[1] = revised_prompt string
+        const imgData = data[0];
+        const revised = data[1] || "";
+
+        let imgUrl = "";
+        if (imgData && imgData.url) {
+          imgUrl = imgData.url;
+        } else if (imgData && imgData.path) {
+          imgUrl = "https://baidu-ernie-image-turbo.hf.space/file=" + imgData.path;
+        } else if (typeof imgData === "string") {
+          imgUrl = imgData;
+        }
+
+        if (!imgUrl) throw new Error("未收到图片数据");
+
+        const img = document.getElementById("outImg");
+        img.src = imgUrl;
+
+        // Metadata
+        const [w, h] = size.split("x");
+        document.getElementById("outMeta").textContent =
+          `${w}×${h} · 种子 ${seed === -1 ? "随机" : seed}`;
+
+        // Revised prompt
+        if (revised && revised !== prompt) {
+          document.getElementById("revisedText").textContent = revised;
+          document.getElementById("revisedBox").style.display = "block";
+        } else {
+          document.getElementById("revisedBox").style.display = "none";
+        }
+
+        document.getElementById("outputPanel").classList.add("show");
+        setStatus("生成成功！", "ok");
+
+        // Scroll to result
+        setTimeout(() => document.getElementById("outputPanel").scrollIntoView({ behavior: "smooth", block: "nearest" }), 100);
+
+      } catch (err) {
+        endProgress();
+        console.error(err);
+        const msg = err.message || String(err);
+        if (msg.includes("fetch") || msg.includes("network") || msg.includes("CORS")) {
+          setStatus("网络连接失败，请检查网络或稍后重试", "error");
+        } else {
+          setStatus("生成失败：" + msg.slice(0, 80), "error");
+        }
+      } finally {
+        busy = false;
+        document.getElementById("genBtn").disabled = false;
+        document.getElementById("genBtn").textContent = "✦ 立即生成图片";
+      }
+    }
+
+    function regenerate() {
+      if (lastPrompt) {
+        document.getElementById("prompt").value = lastPrompt;
+        document.getElementById("seed").value = "-1";
+        generate();
+      }
+    }
+
+    function downloadImg() {
+      const img = document.getElementById("outImg");
+      if (!img.src) return;
+      const a = document.createElement("a");
+      a.href = img.src;
+      a.download = "ernie-image-" + Date.now() + ".png";
+      a.target = "_blank";
+      a.click();
+    }
+  </script>
+
+</body>
+</html>
